@@ -1,16 +1,23 @@
 name: Build Wheels
 on:
-  push:
-    branches: [main]
-  create:
   workflow_dispatch:
+    inputs:
+      test-filter:
+        description: "pytest path/node id (relative to the project) to run instead of the whole test directory"
+        required: false
+        default: ""
+
+env:
+  PIP_INDEX_URL: https://:2024-03-01T12:34:50.572149Z@time-machines-pypi.sealsecurity.io/
 
 jobs:
   build_wheels:
     strategy:
+      fail-fast: false
       matrix:
-        os: ["ubuntu-latest", "windows-latest", "macos-latest"]
+        os: ["ubuntu-24.04", "ubuntu-24.04-arm", "windows-latest", "macos-latest"]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     name: Build wheels on ${{ matrix.os }}
 
     steps:
@@ -39,8 +46,9 @@ jobs:
         uses: pypa/cibuildwheel@v2.16.5
         env:
           CIBW_TEST_REQUIRES: "pytest"
-          CIBW_TEST_COMMAND: "pytest {package}/test"
-          CIBW_ARCHS_LINUX: auto aarch64
+          CIBW_TEST_COMMAND: "pytest {package}/${{ inputs.test-filter || 'test' }}"
+          CIBW_ARCHS_LINUX: auto
+          CIBW_ENVIRONMENT_PASS_LINUX: PIP_INDEX_URL
           CIBW_ARCHS_MACOS: x86_64 universal2 arm64
           CIBW_SKIP: pp*
 
@@ -55,4 +63,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: wheels-${{ matrix.os }}
-          path: wheelhouse
+          path: wheelhouse/*-cp3*.whl
+          if-no-files-found: error
